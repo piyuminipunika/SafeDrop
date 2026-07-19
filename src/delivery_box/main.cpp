@@ -37,7 +37,7 @@ const char* camIP = "10.174.8.90"; // IMPORTANT: Replace with the actual local I
 // ==================================================
 #define LOCK_RED_LED    12
 #define LOCK_GREEN_LED  21
-#define WIFI_RED_LED    18
+#define WIFI_RED_LED    14
 #define WIFI_GREEN_LED  19
 
 // ==================================================
