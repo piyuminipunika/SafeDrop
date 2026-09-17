@@ -3,6 +3,8 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <Keypad.h>
+#include "esp_sleep.h"
+#include "driver/rtc_io.h"
 
 #include "../shared/wifi.h"
 #include "../shared/config.h"
@@ -10,6 +12,7 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+
 
 // ==================================================
 // ESP32-CAM CONFIGURATION
@@ -49,6 +52,20 @@ const char* camIP = "10.174.8.90";
 
 #define WIFI_RED_LED    14
 #define WIFI_GREEN_LED  19
+
+
+// ==================================================
+// DEEP SLEEP CONFIGURATION
+// ==================================================
+
+// Push button connected between GPIO13 and GND
+#define WAKEUP_PIN 13
+
+// Go to deep sleep after 1 minute without activity
+const unsigned long IDLE_TIME = 60UL * 1000UL;
+
+// Stores the last time the user interacted with the device
+unsigned long lastActivityTime = 0;
 
 
 // ==================================================
@@ -111,26 +128,21 @@ String enteredOTP = "";
 // OLED DISPLAY FUNCTIONS
 // ==================================================
 
-// Main OTP entry screen
 void showOTP()
 {
     display.clearDisplay();
 
     display.setTextColor(SSD1306_WHITE);
 
-    // Title
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.println("SMART DELIVERY SAFE BOX");
 
-    // Separator line
     display.drawLine(0, 12, 127, 12, SSD1306_WHITE);
 
-    // Instruction
     display.setCursor(0, 20);
     display.println("Enter 6 Digit OTP:");
 
-    // Show actual OTP digits
     display.setTextSize(2);
     display.setCursor(0, 40);
     display.println(enteredOTP);
@@ -139,7 +151,6 @@ void showOTP()
 }
 
 
-// Message display function
 void showMessage(String line1, String line2 = "")
 {
     display.clearDisplay();
@@ -169,17 +180,158 @@ void showMessage(String line1, String line2 = "")
 
 
 // ==================================================
+// DEEP SLEEP FUNCTIONS
+// ==================================================
+
+void prepareForDeepSleep()
+{
+    Serial.println();
+    Serial.println("================================");
+    Serial.println("NO ACTIVITY DETECTED");
+    Serial.println("PREPARING FOR DEEP SLEEP...");
+    Serial.println("================================");
+
+    // Make sure the solenoid is OFF before sleeping
+    digitalWrite(LOCK_CTRL, LOW);
+
+    // Keep lock indicator in locked state
+    digitalWrite(LOCK_GREEN_LED, LOW);
+    digitalWrite(LOCK_RED_LED, HIGH);
+
+    // Turn off WiFi LEDs
+    digitalWrite(WIFI_RED_LED, LOW);
+    digitalWrite(WIFI_GREEN_LED, LOW);
+
+    // Clear and turn off OLED
+    display.clearDisplay();
+    display.display();
+
+    display.ssd1306_command(SSD1306_DISPLAYOFF);
+
+    delay(100);
+}
+
+
+void enterDeepSleep()
+{
+    prepareForDeepSleep();
+
+    Serial.println();
+    Serial.println("================================");
+    Serial.println("CONFIGURING GPIO13 WAKE-UP");
+    Serial.println("================================");
+
+    // GPIO13 is connected to the external wake-up circuit
+    //
+    // Button released:
+    // GPIO13 = LOW because of 10k pulldown
+    //
+    // Button pressed:
+    // 3.3V -> Button -> GPIO13
+    // GPIO13 = HIGH
+    //
+    // Therefore ESP32 will wake when GPIO13 becomes HIGH.
+
+    rtc_gpio_init(GPIO_NUM_13);
+
+    rtc_gpio_set_direction(
+        GPIO_NUM_13,
+        RTC_GPIO_MODE_INPUT_ONLY
+    );
+
+    // Disable internal pull-up
+    rtc_gpio_pullup_dis(GPIO_NUM_13);
+
+    // Enable internal pulldown as an additional safety measure
+    // External 10k pulldown is already present.
+    rtc_gpio_pulldown_en(GPIO_NUM_13);
+
+    // Wake when GPIO13 becomes HIGH
+    esp_sleep_enable_ext0_wakeup(
+        GPIO_NUM_13,
+        1
+    );
+
+    Serial.println("Wake-up configured.");
+    Serial.println("GPIO13 -> Wake Button");
+    Serial.println("10k pulldown -> GND");
+    Serial.println("Button -> 3.3V");
+    Serial.println("Wake condition: GPIO13 HIGH");
+
+    Serial.println();
+    Serial.println("ESP32 ENTERING DEEP SLEEP NOW...");
+
+    Serial.flush();
+
+    delay(500);
+
+    esp_deep_sleep_start();
+}
+
+
+// ==================================================
+// CHECK WAKE-UP REASON
+// ==================================================
+
+void printWakeupReason()
+{
+    esp_sleep_wakeup_cause_t wakeupReason =
+        esp_sleep_get_wakeup_cause();
+
+    Serial.println();
+
+    switch (wakeupReason)
+    {
+        case ESP_SLEEP_WAKEUP_EXT0:
+
+            Serial.println("================================");
+            Serial.println("WAKE-UP SOURCE: PUSH BUTTON");
+            Serial.println("GPIO13 became HIGH");
+            Serial.println("================================");
+
+            break;
+
+        case ESP_SLEEP_WAKEUP_TIMER:
+
+            Serial.println("================================");
+            Serial.println("WAKE-UP SOURCE: TIMER");
+            Serial.println("================================");
+
+            break;
+
+        case ESP_SLEEP_WAKEUP_UNDEFINED:
+
+            Serial.println("================================");
+            Serial.println("NORMAL POWER ON / RESET");
+            Serial.println("================================");
+
+            break;
+
+        default:
+
+            Serial.print("Wake-up reason: ");
+            Serial.println(wakeupReason);
+
+            break;
+    }
+}
+
+
+// ==================================================
 // SOLENOID UNLOCK & CAMERA TRIGGER FUNCTION
 // ==================================================
+
 void unlockDoor(String eventId)
 {
+    // User activity has happened
+    lastActivityTime = millis();
+
     Serial.println();
     Serial.println("================================");
     Serial.println("ACCESS GRANTED");
     Serial.println("UNLOCKING SOLENOID...");
     Serial.println("================================");
 
-    // OLED
     showMessage("ACCESS GRANTED!", "Door Unlocked");
 
     digitalWrite(LOCK_CTRL, HIGH);
@@ -248,7 +400,6 @@ void unlockDoor(String eventId)
     digitalWrite(LOCK_GREEN_LED, LOW);
     digitalWrite(LOCK_RED_LED, HIGH);
 
-
     Serial.println();
     Serial.println("================================");
     Serial.println("DOOR LOCKED AGAIN");
@@ -261,14 +412,21 @@ void unlockDoor(String eventId)
     enteredOTP = "";
 
     showOTP();
+
+    // Reset idle timer after completing unlock operation
+    lastActivityTime = millis();
 }
 
 
 // ==================================================
 // OTP VERIFICATION
 // ==================================================
+
 void verifyOTP(String otpCode)
 {
+    // User activity
+    lastActivityTime = millis();
+
     // Show verification screen
     showMessage("Verifying OTP...", "Please wait");
 
@@ -289,6 +447,9 @@ void verifyOTP(String otpCode)
         delay(2000);
 
         showOTP();
+
+        // Reset timer
+        lastActivityTime = millis();
 
         return;
     }
@@ -341,6 +502,8 @@ void verifyOTP(String otpCode)
 
         showOTP();
 
+        lastActivityTime = millis();
+
         return;
     }
 
@@ -374,7 +537,6 @@ void verifyOTP(String otpCode)
         otpCode +
         "\"}";
 
-
     Serial.println("Sending OTP:");
 
     Serial.println(payload);
@@ -386,7 +548,6 @@ void verifyOTP(String otpCode)
 
     int httpCode =
         http.POST(payload);
-
 
     Serial.print("HTTP Code: ");
 
@@ -424,6 +585,8 @@ void verifyOTP(String otpCode)
 
         showOTP();
 
+        lastActivityTime = millis();
+
         return;
     }
 
@@ -434,7 +597,6 @@ void verifyOTP(String otpCode)
 
     String response =
         http.getString();
-
 
     Serial.println("Server Response:");
 
@@ -453,13 +615,11 @@ void verifyOTP(String otpCode)
     {
         String eventId = "";
 
-
         // Find event ID
         int eventIdStart =
             response.indexOf(
                 "\"event\":{\"id\":\""
             );
-
 
         if (eventIdStart >= 0)
         {
@@ -540,15 +700,28 @@ void verifyOTP(String otpCode)
     enteredOTP = "";
 
     showOTP();
+
+    // Reset idle timer
+    lastActivityTime = millis();
 }
 
 
 // ==================================================
 // SETUP
 // ==================================================
+
 void setup()
 {
     Serial.begin(115200);
+
+    delay(500);
+
+
+    // ==================================================
+    // CHECK WHY ESP32 STARTED
+    // ==================================================
+
+    printWakeupReason();
 
 
     // ==================================================
@@ -582,6 +755,18 @@ void setup()
 
 
     // ==================================================
+    // WAKE-UP BUTTON
+    // ==================================================
+
+    // Button is connected:
+    //
+    // GPIO13 ---- PUSH BUTTON ---- GND
+    //
+    // Internal pull-up is used.
+    pinMode(WAKEUP_PIN, INPUT);
+
+
+    // ==================================================
     // INITIAL STATES
     // ==================================================
 
@@ -589,7 +774,6 @@ void setup()
         LOCK_CTRL,
         LOW
     );
-
 
     digitalWrite(
         LOCK_RED_LED,
@@ -600,7 +784,6 @@ void setup()
         LOCK_GREEN_LED,
         LOW
     );
-
 
     digitalWrite(
         WIFI_RED_LED,
@@ -622,7 +805,6 @@ void setup()
         OLED_SCL
     );
 
-
     if (
         !display.begin(
             SSD1306_SWITCHCAPVCC,
@@ -640,7 +822,15 @@ void setup()
     }
 
 
-    // Startup message
+    // Turn OLED display back ON
+    // This is important after waking from deep sleep.
+    display.ssd1306_command(SSD1306_DISPLAYON);
+
+
+    // ==================================================
+    // STARTUP MESSAGE
+    // ==================================================
+
     showMessage(
         "Starting System...",
         "Please Wait"
@@ -717,26 +907,60 @@ void setup()
         "* = Clear"
     );
 
+    Serial.println(
+        "Deep Sleep: 1 minute inactivity"
+    );
+
+    Serial.println(
+        "Wake Button: GPIO13"
+    );
+
 
     // ==================================================
     // SHOW OTP SCREEN
     // ==================================================
 
     showOTP();
+
+
+    // ==================================================
+    // START IDLE TIMER
+    // ==================================================
+
+    // IMPORTANT:
+    // Start counting only after setup/WiFi is complete.
+    // Otherwise WiFi connection time could count as
+    // user inactivity.
+    lastActivityTime = millis();
+
+    Serial.println();
+    Serial.println("System READY.");
+    Serial.println("Idle timer started.");
 }
 
 
 // ==================================================
 // LOOP
 // ==================================================
+
 void loop()
 {
+    // ==================================================
+    // KEYPAD
+    // ==================================================
+
     char key =
         keypad.getKey();
 
 
     if (key)
     {
+        // ==================================================
+        // USER ACTIVITY DETECTED
+        // ==================================================
+
+        lastActivityTime = millis();
+
         Serial.print(
             "Key Pressed: "
         );
@@ -797,6 +1021,9 @@ void loop()
                 delay(1500);
 
                 showOTP();
+
+                // User interaction happened
+                lastActivityTime = millis();
             }
 
             // Clear after verification
@@ -819,7 +1046,6 @@ void loop()
             {
                 enteredOTP += key;
 
-
                 Serial.print(
                     "Current OTP: "
                 );
@@ -828,10 +1054,33 @@ void loop()
                     enteredOTP
                 );
 
-
                 // Update OLED
                 showOTP();
             }
         }
     }
+
+
+    // ==================================================
+    // DEEP SLEEP CHECK
+    // ==================================================
+
+    if (
+        millis() - lastActivityTime
+        >= IDLE_TIME
+    )
+    {
+        Serial.println();
+        Serial.print("Idle time: ");
+        Serial.print(
+            millis() - lastActivityTime
+        );
+        Serial.println(" ms");
+
+        enterDeepSleep();
+    }
+
+
+    // Small delay to avoid unnecessary CPU usage
+    delay(10);
 }
