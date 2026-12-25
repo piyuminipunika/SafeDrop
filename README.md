@@ -130,11 +130,30 @@ Other potential applications include:
 - Event venues.
 
 ---
-## 🎥 Project Demonstration (Prototype)
+## 🎥 Project Demonstrations
 
+<table>
+  <tr>
+    <th width="50%">🔐 Hardware Demonstration</th>
+    <th width="50%">💻 Website Demonstration</th>
+  </tr>
+  <tr>
+    <td align="center">
 
 https://github.com/user-attachments/assets/03dc1bad-8465-420a-adb1-aecdcccde0e1
 
+</td>
+    <td align="center">
+
+https://github.com/user-attachments/assets/2efa42be-e95e-4b6e-b50c-ddb156358738
+
+</td>
+  </tr>
+  <tr>
+    <td align="center">Smart Locker Operation</td>
+    <td align="center">Web-Based Management Dashboard</td>
+  </tr>
+</table>
 
 
 ## 6. System Architecture
