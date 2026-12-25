@@ -2,11 +2,7 @@
 ### Smart Secure Storage & Locker Management System
 
 **Secure Your Belongings. Enjoy Your Journey.**
-<p align="center">
-  <img src="assets/images/prototype.jpeg"
-       alt="SafeDrop Smart Locker"
-       width="450">
-</p>
+
 ## 1. Project Overview
 
 SafeDrop is an IoT-based Smart Secure Storage and Locker Management System designed to provide convenient, reliable, and intelligent storage facilities for personal belongings.
@@ -20,6 +16,8 @@ The system is designed to support multiple real-world applications, including to
 The long-term vision is to establish a network of smart lockers that allows users to locate, reserve, access, and manage storage facilities through a web or mobile application.
 
 ---
+<img width="1152" height="1536" alt="prototype" src="https://github.com/user-attachments/assets/864fa8de-d349-419d-acfb-9c1abf4f285b" />
+
 
 ## 2. Problem Statement
 
@@ -324,8 +322,11 @@ By combining embedded systems, IoT connectivity, and centralized locker manageme
 The long-term goal is to develop a scalable smart storage network that allows people to safely store their belongings and enjoy their activities without unnecessary concerns about their personal items.
 
 ---
+## 14. Team
+<img width="1536" height="1152" alt="team" src="https://github.com/user-attachments/assets/e718a05c-00f1-4392-8b04-52f260c2603e" />
 
-## 14. License
+
+## 15. License
 
 This project is developed for academic, educational, and research purposes. Licensing terms can be defined when the project is prepared for wider distribution.
 
