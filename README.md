@@ -16,7 +16,7 @@ The system is designed to support multiple real-world applications, including to
 The long-term vision is to establish a network of smart lockers that allows users to locate, reserve, access, and manage storage facilities through a web or mobile application.
 
 ---
-<img width="1152" height="1536" alt="prototype" src="https://github.com/user-attachments/assets/017f0737-dd5f-43e9-ae74-8aa556e42af4" />
+<img width="500" height="400" alt="prototype" src="https://github.com/user-attachments/assets/017f0737-dd5f-43e9-ae74-8aa556e42af4" />
 
 
 ## 2. Problem Statement
