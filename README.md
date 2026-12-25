@@ -5,7 +5,7 @@
 <p align="center">
   <img src="assets/images/prototype.jpeg"
        alt="SafeDrop Smart Locker"
-       width="450">
+       width="900">
 </p>
 ## 1. Project Overview
 
