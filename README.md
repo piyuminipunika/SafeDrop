@@ -5,7 +5,7 @@
 <p align="center">
   <img src="assets/images/prototype.jpeg"
        alt="SafeDrop Smart Locker"
-       width="900">
+       width="450">
 </p>
 ## 1. Project Overview
 
@@ -132,6 +132,12 @@ Other potential applications include:
 - Event venues.
 
 ---
+## 🎥 Project Demonstration (Prototype)
+
+
+https://github.com/user-attachments/assets/03dc1bad-8465-420a-adb1-aecdcccde0e1
+
+
 
 ## 6. System Architecture
 
