@@ -2,7 +2,11 @@
 ### Smart Secure Storage & Locker Management System
 
 **Secure Your Belongings. Enjoy Your Journey.**
-
+<p align="center">
+  <img src="assets/images/prototype.jpeg"
+       alt="SafeDrop Smart Locker"
+       width="450">
+</p>
 ## 1. Project Overview
 
 SafeDrop is an IoT-based Smart Secure Storage and Locker Management System designed to provide convenient, reliable, and intelligent storage facilities for personal belongings.
